@@ -4,7 +4,7 @@
 ### Breaking change
 - Reminder: If upgrading from v0.12.0 or prior, please follow instructions [here](https://github.com/flashg1/SolarCharger/wiki/Installation#keep-current-config-and-history-when-updating-solarcharger) if you would like to keep current config and history, or just [delete then re-add the integration](https://github.com/flashg1/SolarCharger/wiki/Installation#how-to-delete-and-re-add-the-solarcharger-integration) to reconfigure from scratch if you have minimal configuration.
 ### Fix
-- Wait for cable-connect sensor update for Tesla BLE MQTT docker.
+- For Tesla BLE MQTT docker, wait for cable-connect sensor update so that new charge session can be triggered.
 ### Improvement
 - Added unit tests for select platform.
 - Include device_tracker entities in "Device presence sensor" selection.

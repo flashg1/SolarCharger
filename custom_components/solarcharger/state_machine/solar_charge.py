@@ -540,8 +540,8 @@ class SolarCharge(ScOptionState):
     def is_connected(self, charger: Charger, val_dict: ConfigValueDict = None) -> bool:
         """Is charger connected to chargeable device? Returns true if sensor is not defined."""
 
+        config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
         if val_dict is None:
-            config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
             val_dict = ConfigValueDict(config_item, {})
 
         is_connected = charger.is_connected(val_dict)
