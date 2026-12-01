@@ -4,6 +4,7 @@
 ### Breaking change
 - Reminder: If upgrading from v0.12.0 or prior, please follow instructions [here](https://github.com/flashg1/SolarCharger/wiki/Installation#keep-current-config-and-history-when-updating-solarcharger) if you would like to keep current config and history, or just [delete then re-add the integration](https://github.com/flashg1/SolarCharger/wiki/Installation#how-to-delete-and-re-add-the-solarcharger-integration) to reconfigure from scratch if you have minimal configuration.
 ### Fix
+- Wait for cable-connect sensor update for Tesla BLE MQTT docker.
 ### Improvement
 - When getting context data, goal.new_charge_limit already has correct value from device or from schedule.
 

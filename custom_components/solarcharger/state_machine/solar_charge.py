@@ -531,17 +531,18 @@ class SolarCharge(ScOptionState):
         return is_at_location
 
     # ----------------------------------------------------------------------------
-    def is_really_connected(self, charger: Charger) -> bool:
-        """Is charger connected to chargeable device? Returns false if sensor is not defined."""
+    # def is_really_connected(self, charger: Charger) -> bool:
+    #     """Is charger connected to chargeable device? Returns false if sensor is not defined."""
 
-        return charger.is_connected()
+    #     return charger.is_connected()
 
     # ----------------------------------------------------------------------------
-    def is_connected(self, charger: Charger) -> bool:
+    def is_connected(self, charger: Charger, val_dict: ConfigValueDict = None) -> bool:
         """Is charger connected to chargeable device? Returns true if sensor is not defined."""
 
-        config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
-        val_dict = ConfigValueDict(config_item, {})
+        if val_dict is None:
+            config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
+            val_dict = ConfigValueDict(config_item, {})
 
         is_connected = charger.is_connected(val_dict)
         if val_dict.config_values[config_item].entity_id is None:
@@ -1524,17 +1525,26 @@ class SolarCharge(ScOptionState):
 
         await self._async_wakeup_device(self.chargeable)
 
+        config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
         loop = 0
         charger_connected = False
         while loop < 15:
             await self.async_update_ha(self.chargeable)
-            if (
-                # Plug-in sensor might not be defined, so also check charger switch.
-                self.is_really_connected(self.charger)
-                or self.charger.is_charger_switch_on()
-            ):
+
+            val_dict = ConfigValueDict(config_item, {})
+            is_connected = self.is_connected(self.charger, val_dict)
+            if val_dict.config_values[config_item].entity_id is not None:
+                # If plug-in sensor is defined, then check if it is connected.
+                # Wait until sensor registers cable is connected, because sensor is used to trigger charge session.
+                if is_connected:
+                    charger_connected = True
+                    break
+            elif self.charger.is_charger_switch_on():
+                # If plug-in sensor is not defined, then assume it is connected and check charger switch state.
+                # Note: For Tesla, the act of plugging in the charge cable can switch on the charger.
                 charger_connected = True
                 break
+
             await asyncio.sleep(60)
             loop += 1
 
