@@ -9,10 +9,11 @@
  *
  * Only an exact option commits; anything else reverts to the current value.
  * An empty box also reverts, so clearing to retype and clicking away is not a
- * silent "None" -- the clear button is the explicit way to select "None".
+ * silent "None" -- picking the "None" option is the explicit way to clear it.
  */
 
 const NONE_OPTION = "None";
+const NONE_LABEL = "Clear selection";
 const NO_SELECTION_STATES = ["unknown", "unavailable", NONE_OPTION];
 
 class SolarchargerEntitySelectCard extends HTMLElement {
@@ -54,42 +55,17 @@ class SolarchargerEntitySelectCard extends HTMLElement {
           justify-content: center;
           gap: 4px;
         }
-        .header {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-        }
         .name {
-          flex: 1;
-          min-width: 0;
           font-weight: 500;
           font-size: 14px;
           color: var(--primary-text-color);
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
-          cursor: text;
-        }
-        button.info {
-          display: flex;
-          padding: 2px;
-        }
-        button.info svg {
-          width: 18px;
-          height: 18px;
-          fill: currentColor;
-        }
-        button.info:hover {
-          color: var(--primary-color);
-        }
-        .field {
-          display: flex;
-          align-items: center;
-          gap: 4px;
+          cursor: pointer;
         }
         input {
-          flex: 1;
-          min-width: 0;
+          width: 100%;
           box-sizing: border-box;
           padding: 4px 6px;
           font: inherit;
@@ -106,42 +82,17 @@ class SolarchargerEntitySelectCard extends HTMLElement {
         input[aria-invalid="true"] {
           border-color: var(--error-color);
         }
-        button {
-          flex: none;
-          border: none;
-          background: none;
-          padding: 2px 6px;
-          font-size: 16px;
-          line-height: 1;
-          color: var(--secondary-text-color);
-          cursor: pointer;
-        }
-        button:disabled {
-          visibility: hidden;
-        }
       </style>
       <ha-card>
-        <div class="header">
-          <label class="name" for="search"></label>
-          <button type="button" class="info" aria-label="More info" title="More info">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z" />
-            </svg>
-          </button>
-        </div>
-        <div class="field">
-          <input id="search" type="text" list="choices" autocomplete="off" spellcheck="false" />
-          <button type="button" class="clear" aria-label="Clear" title="Clear">&times;</button>
-        </div>
+        <div class="name"></div>
+        <input type="text" list="choices" autocomplete="off" spellcheck="false" />
         <datalist id="choices"></datalist>
       </ha-card>
     `;
 
     this._input = this.shadowRoot.querySelector("input");
-    this._clearButton = this.shadowRoot.querySelector("button.clear");
 
-    // The name is a <label> for the input, so clicking it focuses the search box.
-    this.shadowRoot.querySelector("button.info").addEventListener("click", () =>
+    this.shadowRoot.querySelector(".name").addEventListener("click", () =>
       this.dispatchEvent(
         new CustomEvent("hass-more-info", {
           detail: { entityId: this._config.entity },
@@ -165,17 +116,15 @@ class SolarchargerEntitySelectCard extends HTMLElement {
         this._input.blur();
       }
     });
-    this._clearButton.addEventListener("click", () => this._selectOption(NONE_OPTION));
   }
 
   _stateObj() {
     return this._hass && this._config ? this._hass.states[this._config.entity] : undefined;
   }
 
-  /** The select's entity choices, without its "None" option. */
-  _choices(stateObj) {
-    const options = (stateObj && stateObj.attributes.options) || [];
-    return options.filter((option) => option !== NONE_OPTION);
+  /** The select's options: entity IDs, plus "None" to clear the selection. */
+  _options(stateObj) {
+    return (stateObj && stateObj.attributes.options) || [];
   }
 
   /** The selected entity ID, or "" when nothing is selected. */
@@ -192,16 +141,17 @@ class SolarchargerEntitySelectCard extends HTMLElement {
     name.textContent =
       this._config.name || (stateObj && stateObj.attributes.friendly_name) || this._config.entity;
 
-    const choices = this._choices(stateObj);
-    const optionsKey = choices.join("\n");
+    const options = this._options(stateObj);
+    const optionsKey = options.join("\n");
     if (optionsKey !== this._optionsKey) {
       const datalist = this.shadowRoot.querySelector("datalist");
       datalist.replaceChildren(
-        ...choices.map((entityId) => {
+        ...options.map((value) => {
           const option = document.createElement("option");
-          option.value = entityId;
-          const friendlyName = this._hass.states[entityId]?.attributes.friendly_name;
-          if (friendlyName) option.label = friendlyName;
+          option.value = value;
+          const label =
+            value === NONE_OPTION ? NONE_LABEL : this._hass.states[value]?.attributes.friendly_name;
+          if (label) option.label = label;
           return option;
         })
       );
@@ -213,8 +163,6 @@ class SolarchargerEntitySelectCard extends HTMLElement {
     this._input.disabled = unavailable;
     this._input.placeholder = unavailable ? "Unavailable" : "Type to search";
     this._input.title = current;
-    this._clearButton.disabled =
-      unavailable || current === "" || !(stateObj.attributes.options || []).includes(NONE_OPTION);
 
     // Don't overwrite what the user is typing when an unrelated state update arrives.
     if (this.shadowRoot.activeElement !== this._input) {
@@ -232,11 +180,13 @@ class SolarchargerEntitySelectCard extends HTMLElement {
     const value = this._input.value.trim();
     // A datalist pick commits on "input", then blurring fires "change" with the same value.
     if (value === this._pendingOption) return;
-    if (value === "" || value === this._currentValue(stateObj)) {
+    // "None" is shown as an empty box, so picking it while already empty changes nothing.
+    const normalized = value === NONE_OPTION ? "" : value;
+    if (value === "" || normalized === this._currentValue(stateObj)) {
       this._revert();
       return;
     }
-    if (!this._choices(stateObj).includes(value)) {
+    if (!this._options(stateObj).includes(value)) {
       this._input.setAttribute("aria-invalid", "true");
       this._input.value = this._currentValue(stateObj);
       return;
