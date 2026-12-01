@@ -6,6 +6,8 @@
 ### Fix
 - Wait for cable-connect sensor update for Tesla BLE MQTT docker.
 ### Improvement
+- Added unit tests for select platform.
+- Include device_tracker entities in "Device presence sensor" selection.
 - When getting context data, goal.new_charge_limit already has correct value from device or from schedule.
 
 ## v0.13.3 2026-10-13

@@ -11,7 +11,13 @@ from typing import TYPE_CHECKING, Any
 from propcache.api import cached_property
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    STATE_HOME,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import (
     CoreState,
     Event,
@@ -552,7 +558,10 @@ class ChargeController(ScOptionState):
                     and old_state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
                     and new_state.state != old_state.state
                 ):
-                    if new_state.state == STATE_ON and old_state.state == STATE_OFF:
+                    # Binary sensor turns on, or device tracker arrives home.
+                    if (
+                        new_state.state == STATE_ON and old_state.state == STATE_OFF
+                    ) or new_state.state == STATE_HOME:
                         self._solar_charge.start_check_charger_connection_task()
 
     # ----------------------------------------------------------------------------

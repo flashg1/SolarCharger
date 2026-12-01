@@ -231,41 +231,50 @@ async def test_plug_in_event_ignores_noise(
 
 
 # ----------------------------------------------------------------------------
-# async_handle_device_presence_event() -- only an OFF->ON transition matters
+# async_handle_device_presence_event() -- only an arrival transition matters
 # ----------------------------------------------------------------------------
-async def test_presence_event_off_to_on_starts_connection_check() -> None:
-    """The vehicle arriving (off -> on) kicks off the connection-check task."""
+@pytest.mark.parametrize(
+    ("old_state", "new_state"),
+    [
+        pytest.param("off", "on", id="binary_sensor_off_to_on"),
+        pytest.param("not_home", "home", id="device_tracker_not_home_to_home"),
+        pytest.param("Work", "home", id="device_tracker_zone_to_home"),
+    ],
+)
+async def test_presence_event_arrival_starts_connection_check(
+    old_state: str, new_state: str
+) -> None:
+    """The vehicle arriving kicks off the connection-check task."""
     solar_charge = make_fake_solar_charge()
     solar_charge.start_check_charger_connection_task = Mock()
     controller = make_bare_controller(solar_charge=solar_charge)
-    controller._solar_charge = solar_charge
-    event = make_event(make_state("off"), make_state("on"))
+    event = make_event(make_state(old_state), make_state(new_state))
 
     await controller.async_handle_device_presence_event(event)
 
     solar_charge.start_check_charger_connection_task.assert_called_once()
 
 
-async def test_presence_event_on_to_off_does_nothing() -> None:
-    """The vehicle leaving (on -> off) is not a trigger to start anything."""
+@pytest.mark.parametrize(
+    ("old_state", "new_state"),
+    [
+        pytest.param("on", "off", id="binary_sensor_on_to_off"),
+        pytest.param("unavailable", "on", id="binary_sensor_unavailable_to_on"),
+        pytest.param("home", "not_home", id="device_tracker_home_to_not_home"),
+        pytest.param("not_home", "Work", id="device_tracker_not_home_to_zone"),
+        pytest.param("home", "home", id="device_tracker_unchanged_home"),
+        pytest.param("unavailable", "home", id="device_tracker_unavailable_to_home"),
+        pytest.param("unknown", "home", id="device_tracker_unknown_to_home"),
+    ],
+)
+async def test_presence_event_non_arrival_does_nothing(
+    old_state: str, new_state: str
+) -> None:
+    """Leaving, moving between other zones, and unavailable/unknown noise are ignored."""
     solar_charge = make_fake_solar_charge()
     solar_charge.start_check_charger_connection_task = Mock()
     controller = make_bare_controller(solar_charge=solar_charge)
-    controller._solar_charge = solar_charge
-    event = make_event(make_state("on"), make_state("off"))
-
-    await controller.async_handle_device_presence_event(event)
-
-    solar_charge.start_check_charger_connection_task.assert_not_called()
-
-
-async def test_presence_event_ignores_unavailable_states() -> None:
-    """An unavailable/unknown state on either side is not a real transition."""
-    solar_charge = make_fake_solar_charge()
-    solar_charge.start_check_charger_connection_task = Mock()
-    controller = make_bare_controller(solar_charge=solar_charge)
-    controller._solar_charge = solar_charge
-    event = make_event(make_state("unavailable"), make_state("on"))
+    event = make_event(make_state(old_state), make_state(new_state))
 
     await controller.async_handle_device_presence_event(event)
 

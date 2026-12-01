@@ -8,6 +8,7 @@ from homeassistant.components.binary_sensor import (
     DOMAIN as BINARY_SENSOR_DOMAIN,
     BinarySensorDeviceClass,
 )
+from homeassistant.components.device_tracker import DOMAIN as DEVICE_TRACKER_DOMAIN
 from homeassistant.components.input_number import DOMAIN as INPUT_NUMBER_DOMAIN
 from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.components.select import (
@@ -136,6 +137,19 @@ class SolarChargerSelectEntity(SolarChargerEntity, SelectEntity, RestoreEntity):
 
 # ----------------------------------------------------------------------------
 # ----------------------------------------------------------------------------
+def _get_device_class(hass: core.HomeAssistant, entry: er.RegistryEntry) -> str | None:
+    """Return the entity's device class, preferring the live state over the registry."""
+
+    # The state already reflects any registry override. Without a state, a missing
+    # attribute would be indistinguishable from "no device class".
+    state = hass.states.get(entry.entity_id)
+    if state is not None:
+        return state.attributes.get("device_class")
+    return entry.device_class or entry.original_device_class
+
+
+# ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
 def option_presence_sensor(self) -> list[str]:  # type: ignore[override]
     """Return a filtered list of entity IDs."""
 
@@ -156,19 +170,24 @@ def option_presence_sensor(self) -> list[str]:  # type: ignore[override]
     filtered_entities = []
 
     for entry in registry.entities.values():
-        # 1. Ensure it is a binary sensor
+        if entry.disabled_by is not None:
+            continue
+
+        # Device trackers have no device class, so include them by domain alone.
+        if entry.domain == DEVICE_TRACKER_DOMAIN:
+            filtered_entities.append(entry.entity_id)
+            continue
+
         if entry.domain != BINARY_SENSOR_DOMAIN:
             continue
 
-        # 2. Check Device Class from the Registry (static configuration)
-        reg_class = entry.device_class or entry.original_device_class
-
-        # 3. Check Device Class from the State (live state)
-        state = self.hass.states.get(entry.entity_id)
-        state_class = state.attributes.get("device_class") if state else None
-
-        if reg_class in target_classes or state_class in target_classes:
+        if _get_device_class(self.hass, entry) in target_classes:
             filtered_entities.append(entry.entity_id)
+
+    # Legacy trackers (known_devices.yaml) have no unique_id, so they are not in the registry.
+    for entity_id in self.hass.states.async_entity_ids(DEVICE_TRACKER_DOMAIN):
+        if entity_id not in filtered_entities:
+            filtered_entities.append(entity_id)
 
     return [SELECT_NONE, *sorted(filtered_entities)]
 
@@ -191,18 +210,14 @@ def option_template_binary_sensor(self) -> list[str]:
     filtered_entities = []
 
     for entry in registry.entities.values():
+        if entry.disabled_by is not None:
+            continue
+
         # 1. Ensure it is a binary sensor
         if entry.domain != BINARY_SENSOR_DOMAIN:
             continue
 
-        # 2. Check Device Class from the Registry (static configuration)
-        reg_class = entry.device_class or entry.original_device_class
-
-        # 3. Check Device Class from the State (live state)
-        state = self.hass.states.get(entry.entity_id)
-        state_class = state.attributes.get("device_class") if state else None
-
-        if reg_class in target_classes or state_class in target_classes:
+        if _get_device_class(self.hass, entry) in target_classes:
             filtered_entities.append(entry.entity_id)
 
     return [SELECT_NONE, *sorted(filtered_entities)]
@@ -218,6 +233,9 @@ def option_weather_provider(self) -> list[str]:
 
     filtered_entities = []
     for entry in registry.entities.values():
+        if entry.disabled_by is not None:
+            continue
+
         # 1. Ensure it is a weather entity
         if entry.domain != WEATHER_DOMAIN:
             continue
@@ -239,18 +257,14 @@ def option_template_sensor(self) -> list[str]:
     filtered_entities = []
 
     for entry in registry.entities.values():
+        if entry.disabled_by is not None:
+            continue
+
         # 1. Ensure it is a sensor or number
         if entry.domain not in [SENSOR_DOMAIN, NUMBER_DOMAIN, INPUT_NUMBER_DOMAIN]:
             continue
 
-        # 2. Check Device Class from the Registry (static configuration)
-        reg_class = entry.device_class or entry.original_device_class
-
-        # 3. Check Device Class from the State (live state)
-        state = self.hass.states.get(entry.entity_id)
-        state_class = state.attributes.get("device_class") if state else None
-
-        if reg_class in target_classes or state_class in target_classes:
+        if _get_device_class(self.hass, entry) in target_classes:
             filtered_entities.append(entry.entity_id)
 
     return [SELECT_NONE, *sorted(filtered_entities)]
