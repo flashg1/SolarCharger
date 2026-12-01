@@ -225,13 +225,17 @@ def test_weather_provider_options(monkeypatch: pytest.MonkeyPatch) -> None:
 # option_template_sensor()
 # ----------------------------------------------------------------------------
 def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Enabled sensors, numbers and input numbers without a device class, or power in a convertible unit, are offered."""
+    """Enabled sensors, numbers and input numbers with a power unit and no device class or power class are offered."""
     owner = make_owner(
         monkeypatch,
         registry_entries=[
             make_registry_entry("sensor.net_power"),
             make_registry_entry("number.net_power"),
             make_registry_entry("input_number.net_power"),
+            # Without a power unit the value cannot be trusted to be power.
+            make_registry_entry("sensor.template_no_unit"),
+            make_registry_entry("input_number.no_unit"),
+            make_registry_entry("sensor.percentage"),
             make_registry_entry("sensor.grid_power", original_device_class="power"),
             make_registry_entry("sensor.grid_power_kw", original_device_class="power"),
             # Power with a unit that cannot be converted to W is not offered.
@@ -268,9 +272,12 @@ def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
             make_registry_entry("sensor.state_class_only", unit_of_measurement="hp"),
         ],
         states=[
-            make_state("sensor.net_power"),
-            make_state("number.net_power"),
-            make_state("input_number.net_power"),
+            make_state("sensor.net_power", unit_of_measurement="W"),
+            make_state("number.net_power", unit_of_measurement="kW"),
+            make_state("input_number.net_power", unit_of_measurement="W"),
+            make_state("sensor.template_no_unit"),
+            make_state("input_number.no_unit"),
+            make_state("sensor.percentage", unit_of_measurement="%"),
             make_state(
                 "sensor.grid_power", device_class="power", unit_of_measurement="W"
             ),
@@ -324,7 +331,7 @@ def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.param(
             option_template_sensor,
             "number.sc_charger1_charge_limit_monday",
-            {},
+            {"unit_of_measurement": "W"},
             id="template_sensor",
         ),
         pytest.param(
@@ -371,6 +378,34 @@ def test_options_come_from_option_builder() -> None:
 
 
 @pytest.mark.parametrize(
+    ("current_option", "expected"),
+    [
+        pytest.param(
+            "binary_sensor.car_present",
+            [SELECT_NONE, "binary_sensor.car_present"],
+            id="current_already_offered",
+        ),
+        pytest.param(
+            "binary_sensor.no_longer_offered",
+            [
+                SELECT_NONE,
+                "binary_sensor.car_present",
+                "binary_sensor.no_longer_offered",
+            ],
+            id="current_kept_when_filtered_out",
+        ),
+    ],
+)
+def test_options_keep_current_option(current_option: str, expected: list[str]) -> None:
+    """A current choice that no longer passes the filter stays selectable, so its state is kept."""
+    entity = make_select_entity()
+    entity._attr_current_option = current_option  # noqa: SLF001
+
+    assert entity.options == expected
+    assert entity.state == current_option
+
+
+@pytest.mark.parametrize(
     ("option", "expected"),
     [
         pytest.param(SELECT_NONE, None, id="none_clears_selection"),
@@ -400,6 +435,12 @@ async def test_select_option(option: str, expected: str | None) -> None:
         ),
         pytest.param(True, None, DEFAULT_OPTION, id="no_last_state_uses_default"),
         pytest.param(
+            True, SimpleNamespace(state="unknown"), None, id="restores_empty_selection"
+        ),
+        pytest.param(
+            True, SimpleNamespace(state="unavailable"), None, id="restores_unavailable"
+        ),
+        pytest.param(
             False,
             SimpleNamespace(state="device_tracker.car"),
             DEFAULT_OPTION,
@@ -408,7 +449,7 @@ async def test_select_option(option: str, expected: str | None) -> None:
     ],
 )
 async def test_added_to_hass_restores_option(
-    is_restore_state: bool, last_state: SimpleNamespace | None, expected: str
+    is_restore_state: bool, last_state: SimpleNamespace | None, expected: str | None
 ) -> None:
     """On start the last state is restored if enabled and available, else the default."""
     entity = make_select_entity(is_restore_state=is_restore_state)

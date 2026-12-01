@@ -19,7 +19,11 @@ from homeassistant.components.select import (
 from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.components.weather import DOMAIN as WEATHER_DOMAIN
 from homeassistant.config_entries import ConfigSubentry
-from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
+from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
@@ -80,7 +84,13 @@ class SolarChargerSelectEntity(SolarChargerEntity, SelectEntity, RestoreEntity):
     @property
     def options(self) -> list[str]:  # type: ignore[override]
         """Return option list for selection."""
-        return self._get_option_list(self)
+        options = self._get_option_list(self)
+        # Keep the current choice even if it no longer passes the filter, otherwise
+        # the state turns unknown and a working configuration is silently dropped.
+        current = self._attr_current_option
+        if current is not None and current not in options:
+            options = [*options, current]
+        return options
 
     # ----------------------------------------------------------------------------
     async def async_select_option(self, option: str) -> None:
@@ -114,7 +124,12 @@ class SolarChargerSelectEntity(SolarChargerEntity, SelectEntity, RestoreEntity):
         if self._is_restore_state:
             restored: State | None = await self.async_get_last_state()
             if restored is not None:
-                self._attr_current_option = restored.state
+                # An empty selection is saved as "unknown", which is not an option.
+                self._attr_current_option = (
+                    None
+                    if restored.state in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+                    else restored.state
+                )
 
         # self.update_ha_state()
 
@@ -281,13 +296,12 @@ def option_template_sensor(self) -> list[str]:
         if entry.domain not in [SENSOR_DOMAIN, NUMBER_DOMAIN, INPUT_NUMBER_DOMAIN]:
             continue
 
-        device_class = _get_device_class(self.hass, entry)
-        # No device class: custom template sensors.
-        # Power class only with a unit get_supply_net_power() can convert to W.
-        if device_class is None or (
-            device_class == SensorDeviceClass.POWER
-            and _get_unit(self.hass, entry) in PowerConverter.VALID_UNITS
-        ):
+        # No device class (eg. custom template sensors) or power class, and in both
+        # cases a unit get_supply_net_power() can convert to W.
+        if _get_device_class(self.hass, entry) in (
+            None,
+            SensorDeviceClass.POWER,
+        ) and (_get_unit(self.hass, entry) in PowerConverter.VALID_UNITS):
             filtered_entities.append(entry.entity_id)
 
     return [SELECT_NONE, *sorted(filtered_entities)]
