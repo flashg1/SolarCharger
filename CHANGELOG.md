@@ -9,7 +9,7 @@
 - "Supply net power sensor" entity must have power unit defined in order to qualify for selection.
 - Improved SolarCharger card UI for entity selection filter and picker.
 - Added unit tests for select platform.
-- Include device_tracker entities in "Device presence sensor" selection.
+- For NMap support, included device_tracker entities in "Device presence sensor" selection.
 - When getting context data, goal.new_charge_limit already has correct value from device or from schedule.
 
 ## v0.13.3 2026-10-13
