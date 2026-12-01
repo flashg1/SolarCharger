@@ -9,9 +9,17 @@ from typing import Any
 from propcache.api import cached_property
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+    UnitOfPower,
+)
 from homeassistant.core import HomeAssistant, State
 from homeassistant.util import slugify
+from homeassistant.util.unit_conversion import PowerConverter
 
 from ..config.config_utils import (
     create_entity_ids_from_templates,
@@ -873,16 +881,25 @@ class ScOptionState(ScConfigState):
 
     # ----------------------------------------------------------------------------
     def get_supply_net_power(self) -> float | None:
-        """Get power source net power."""
+        """Get power source net power in W."""
 
-        power = None
         entity_id = self.get_supply_net_power_sensor_entity_id()
-        if entity_id:
-            power = self.get_number(entity_id)
-            # if power < 0:
-            #     raise ValueError(
-            #         f"{self._subentry.unique_id}: Invalid supply power {power}"
-            #     )
+        if not entity_id:
+            return None
+
+        power = self.get_number(entity_id)
+        if power is None:
+            return None
+
+        # Sensors without a power unit, eg. unitless template sensors, are taken as W.
+        state = self._get_entity_state(entity_id)
+        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) if state else None
+        if unit in PowerConverter.VALID_UNITS and unit != UnitOfPower.WATT:
+            power = PowerConverter.convert(power, unit, UnitOfPower.WATT)
+        # if power < 0:
+        #     raise ValueError(
+        #         f"{self._subentry.unique_id}: Invalid supply power {power}"
+        #     )
 
         return power
 

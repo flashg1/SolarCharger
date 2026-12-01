@@ -214,7 +214,13 @@ class PowerAllocator:
             )
 
             member.supply_depower = 0
-            if supply_net_power < 0:
+            if supply_net_power is None:
+                # Without a reading the device is still allocated, just not capped.
+                _LOGGER.warning(
+                    "%s: Supply net power sensor not set or unavailable, cannot cap supply power",
+                    control.config_name,
+                )
+            elif supply_net_power < 0:
                 # Power source outputting power.
                 if supply_power_limit < 0:
                     # Accept whatever output power.

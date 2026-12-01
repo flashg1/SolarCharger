@@ -1099,3 +1099,61 @@ def test_set_is_continue_state_leaves_context_untouched_for_other_states() -> No
     solar_charge._set_is_continue_state(context)
 
     assert context.next_step is RunStep.END
+
+
+# ----------------------------------------------------------------------------
+# get_supply_net_power()
+# ----------------------------------------------------------------------------
+SUPPLY_NET_POWER_SENSOR = "sensor.grid_net_power"
+
+
+def make_supply_net_power_solar_charge(
+    state: str | None, attributes: dict[str, str]
+) -> SolarCharge:
+    """Build a SolarCharge whose supply net power sensor has the given state and attributes."""
+    states = (
+        {}
+        if state is None
+        else {
+            SUPPLY_NET_POWER_SENSOR: SimpleNamespace(
+                entity_id=SUPPLY_NET_POWER_SENSOR, state=state, attributes=attributes
+            )
+        }
+    )
+    hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
+    solar_charge = make_bare_solar_charge(hass=hass)
+    solar_charge.get_supply_net_power_sensor_entity_id = lambda: SUPPLY_NET_POWER_SENSOR
+    return solar_charge
+
+
+@pytest.mark.parametrize(
+    ("state", "attributes", "expected"),
+    [
+        pytest.param("-1500", {"unit_of_measurement": "W"}, -1500.0, id="watt"),
+        pytest.param("-1.5", {"unit_of_measurement": "kW"}, -1500.0, id="kilowatt"),
+        pytest.param("2000000", {"unit_of_measurement": "mW"}, 2000.0, id="milliwatt"),
+        pytest.param("-1500", {}, -1500.0, id="no_unit_taken_as_watt"),
+        pytest.param(
+            "-1500", {"unit_of_measurement": "A"}, -1500.0, id="non_power_unit"
+        ),
+        pytest.param(
+            "unavailable", {"unit_of_measurement": "kW"}, None, id="unavailable"
+        ),
+        pytest.param(None, {}, None, id="missing_entity"),
+    ],
+)
+def test_get_supply_net_power_converts_to_watts(
+    state: str | None, attributes: dict[str, str], expected: float | None
+) -> None:
+    """The supply net power is returned in W, converted from any power unit."""
+    solar_charge = make_supply_net_power_solar_charge(state, attributes)
+
+    assert solar_charge.get_supply_net_power() == pytest.approx(expected)
+
+
+def test_get_supply_net_power_without_sensor() -> None:
+    """With no sensor selected there is no supply net power."""
+    solar_charge = make_bare_solar_charge()
+    solar_charge.get_supply_net_power_sensor_entity_id = lambda: None
+
+    assert solar_charge.get_supply_net_power() is None

@@ -90,7 +90,7 @@ class FakeSolarCharge:
     # Power source variables
     #####################################
     cap_supply_power: bool = False
-    supply_net_power: float = 0.0
+    supply_net_power: float | None = 0.0
     supply_power_limit: float = 0.0
     below_charge_limit: bool = True
 

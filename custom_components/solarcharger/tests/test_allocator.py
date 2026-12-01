@@ -341,6 +341,29 @@ def test_get_allocation_pool_excludes_non_running_devices() -> None:
     assert set(book.all_group_map[10].member_map) == {"a"}
 
 
+def test_get_allocation_pool_keeps_device_without_supply_net_power_uncapped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Supply cap with no supply net power reading keeps the device in the pool, uncapped."""
+    device = make_device_control(
+        "a",
+        "Capped",
+        instance_count=1,
+        priority=10,
+        cap_supply_power=True,
+        supply_net_power=None,
+        supply_power_limit=1200,
+    )
+    allocator = make_allocator(device, net_power=-1000)
+
+    book = allocator._get_allocation_pool(-1000)
+
+    member = book.all_group_map[10].member_map["a"]
+    assert member.supply_depower == 0
+    assert member.supply_net_power is None
+    assert "cannot cap supply power" in caplog.text
+
+
 def test_get_allocation_pool_keeps_paused_device_out_of_active_and_rebalance_groups() -> (
     None
 ):

@@ -6,6 +6,7 @@ and monkeypatch er.async_get() to return a fake registry, rather than standing
 up a real HomeAssistant instance and registering entities through it.
 """
 
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -42,6 +43,8 @@ def make_registry_entry(
     device_class: str | None = None,
     original_device_class: str | None = None,
     disabled_by: str | None = None,
+    platform: str = "template",
+    unit_of_measurement: str | None = None,
 ) -> SimpleNamespace:
     """Minimal stand-in for er.RegistryEntry: only the fields the builders read."""
     return SimpleNamespace(
@@ -50,6 +53,8 @@ def make_registry_entry(
         device_class=device_class,
         original_device_class=original_device_class,
         disabled_by=disabled_by,
+        platform=platform,
+        unit_of_measurement=unit_of_measurement,
     )
 
 
@@ -220,7 +225,7 @@ def test_weather_provider_options(monkeypatch: pytest.MonkeyPatch) -> None:
 # option_template_sensor()
 # ----------------------------------------------------------------------------
 def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Enabled sensors, numbers and input numbers without a device class are offered."""
+    """Enabled sensors, numbers and input numbers without a device class, or power in a convertible unit, are offered."""
     owner = make_owner(
         monkeypatch,
         registry_entries=[
@@ -228,6 +233,13 @@ def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
             make_registry_entry("number.net_power"),
             make_registry_entry("input_number.net_power"),
             make_registry_entry("sensor.grid_power", original_device_class="power"),
+            make_registry_entry("sensor.grid_power_kw", original_device_class="power"),
+            # Power with a unit that cannot be converted to W is not offered.
+            make_registry_entry("sensor.grid_power_hp", original_device_class="power"),
+            make_registry_entry(
+                "sensor.grid_power_no_unit", original_device_class="power"
+            ),
+            make_registry_entry("sensor.energy", original_device_class="energy"),
             make_registry_entry("binary_sensor.template"),
             # Disabled: excluded whether or not it has a device class.
             make_registry_entry(
@@ -236,18 +248,44 @@ def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
                 disabled_by="integration",
             ),
             make_registry_entry("sensor.disabled_template", disabled_by="user"),
-            # Enabled but not yet loaded: the registry's class is used.
-            make_registry_entry("sensor.unloaded_power", original_device_class="power"),
-            # The live state's class wins over a class-less registry entry.
-            make_registry_entry("sensor.state_class_only"),
+            # Enabled but not yet loaded: the registry's class and unit are used.
+            make_registry_entry(
+                "sensor.unloaded_power",
+                original_device_class="power",
+                unit_of_measurement="W",
+            ),
+            make_registry_entry(
+                "sensor.unloaded_power_kw",
+                original_device_class="power",
+                unit_of_measurement="kW",
+            ),
+            make_registry_entry(
+                "sensor.unloaded_power_hp",
+                original_device_class="power",
+                unit_of_measurement="hp",
+            ),
+            # The live state's class and unit win over the registry entry.
+            make_registry_entry("sensor.state_class_only", unit_of_measurement="hp"),
         ],
         states=[
             make_state("sensor.net_power"),
             make_state("number.net_power"),
             make_state("input_number.net_power"),
-            make_state("sensor.grid_power", device_class="power"),
+            make_state(
+                "sensor.grid_power", device_class="power", unit_of_measurement="W"
+            ),
+            make_state(
+                "sensor.grid_power_kw", device_class="power", unit_of_measurement="kW"
+            ),
+            make_state(
+                "sensor.grid_power_hp", device_class="power", unit_of_measurement="hp"
+            ),
+            make_state("sensor.grid_power_no_unit", device_class="power"),
+            make_state("sensor.energy", device_class="energy", unit_of_measurement="W"),
             make_state("binary_sensor.template"),
-            make_state("sensor.state_class_only", device_class="power"),
+            make_state(
+                "sensor.state_class_only", device_class="power", unit_of_measurement="W"
+            ),
         ],
     )
 
@@ -255,8 +293,62 @@ def test_template_sensor_options(monkeypatch: pytest.MonkeyPatch) -> None:
         SELECT_NONE,
         "input_number.net_power",
         "number.net_power",
+        "sensor.grid_power",
+        "sensor.grid_power_kw",
         "sensor.net_power",
+        "sensor.state_class_only",
+        "sensor.unloaded_power",
+        "sensor.unloaded_power_kw",
     ]
+
+
+# ----------------------------------------------------------------------------
+# SolarCharger's own entities
+# ----------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("option_builder", "entity_id", "attributes"),
+    [
+        pytest.param(
+            option_presence_sensor,
+            "binary_sensor.sc_presence",
+            {"device_class": "presence"},
+            id="presence_sensor",
+        ),
+        pytest.param(
+            option_template_binary_sensor,
+            "binary_sensor.sc_flag",
+            {},
+            id="template_binary_sensor",
+        ),
+        pytest.param(option_weather_provider, "weather.sc_weather", {}, id="weather"),
+        pytest.param(
+            option_template_sensor,
+            "number.sc_charger1_charge_limit_monday",
+            {},
+            id="template_sensor",
+        ),
+        pytest.param(
+            option_template_sensor,
+            "sensor.sc_charger1_consumed_power",
+            {"device_class": "power", "unit_of_measurement": "W"},
+            id="power_sensor",
+        ),
+    ],
+)
+def test_own_entities_are_not_offered(
+    monkeypatch: pytest.MonkeyPatch,
+    option_builder: Callable[[SimpleNamespace], list[str]],
+    entity_id: str,
+    attributes: dict[str, str],
+) -> None:
+    """An entity that would otherwise qualify is excluded when SolarCharger created it."""
+    owner = make_owner(
+        monkeypatch,
+        registry_entries=[make_registry_entry(entity_id, platform=DOMAIN_SC)],
+        states=[make_state(entity_id, **attributes)],
+    )
+
+    assert option_builder(owner) == [SELECT_NONE]
 
 
 # ----------------------------------------------------------------------------

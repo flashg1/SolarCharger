@@ -15,6 +15,7 @@
  */
 
 import "./solarcharger-auto-grid-card.js";
+import "./solarcharger-entity-select-card.js";
 import "./solarcharger-multicolumn-card.js";
 import "./solarcharger-schedule-row.js";
 
@@ -36,6 +37,16 @@ const SCHEDULE_EXTRA_TRANSLATION_KEYS = [
   "exit_condition_trigger",
   "reduce_charge_limit_difference",
 ];
+
+// Select entities whose options are entity IDs -- shown as a searchable text
+// box (solarcharger-entity-select-card.js) instead of a tile, since the tile's
+// more-info dropdown cannot be searched.
+const ENTITY_SELECT_TRANSLATION_KEYS = new Set([
+  "device_presence_sensor",
+  "exit_condition_sensor",
+  "supply_net_power_sensor",
+  "weather_provider",
+]);
 
 export const WEEKDAYS = [
   "monday",
@@ -85,9 +96,14 @@ function entityDomain(entity) {
 }
 
 /** A "tile" card for one entity -- icon + name + colored state/toggle, used
- * for Controls/Status instead of plain entities-card rows. */
+ * for Controls/Status instead of plain entities-card rows. Entity-picking
+ * selects get a searchable card of the same size instead. */
 function toTileCard(entity) {
-  return { type: "tile", entity: entity.entity_id, name: entityLabel(entity) };
+  const type =
+    entityDomain(entity) === "select" && ENTITY_SELECT_TRANSLATION_KEYS.has(entity.translation_key)
+      ? "custom:solarcharger-entity-select-card"
+      : "tile";
+  return { type, entity: entity.entity_id, name: entityLabel(entity) };
 }
 
 /** A titled grid of tile cards that, by default, reflows its column count to

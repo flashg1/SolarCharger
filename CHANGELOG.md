@@ -6,6 +6,7 @@
 ### Fix
 - For Tesla BLE MQTT docker, wait for cable-connect sensor update so that new charge session can be triggered.
 ### Improvement
+- Improved SolarCharger card entity selection filter and picker.
 - Added unit tests for select platform.
 - Include device_tracker entities in "Device presence sensor" selection.
 - When getting context data, goal.new_charge_limit already has correct value from device or from schedule.

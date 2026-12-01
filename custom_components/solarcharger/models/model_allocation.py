@@ -85,7 +85,7 @@ class PowerAllocation:
     # Power source variables
     #####################################
     cap_supply_power: bool = False
-    supply_net_power: float = 0.0  # -ve or +ve
+    supply_net_power: float | None = 0.0  # -ve or +ve, None if unavailable
     # +ve (>=0) = output power limit , -ve (<0) = No output power limit
     supply_power_limit: float = 0.0
     # Amount of output power to reduce so as not to exceed supply_power_limit.

@@ -16,14 +16,16 @@ from homeassistant.components.select import (
     SelectEntity,
     SelectEntityDescription,
 )
-from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN
+from homeassistant.components.sensor import DOMAIN as SENSOR_DOMAIN, SensorDeviceClass
 from homeassistant.components.weather import DOMAIN as WEATHER_DOMAIN
 from homeassistant.config_entries import ConfigSubentry
+from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT
 from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util.unit_conversion import PowerConverter
 
 from .config.config_utils import get_device_config_default_value
 from .const import (
@@ -149,6 +151,24 @@ def _get_device_class(hass: core.HomeAssistant, entry: er.RegistryEntry) -> str 
 
 
 # ----------------------------------------------------------------------------
+def _get_unit(hass: core.HomeAssistant, entry: er.RegistryEntry) -> str | None:
+    """Return the entity's unit, preferring the live state over the registry."""
+
+    state = hass.states.get(entry.entity_id)
+    if state is not None:
+        return state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    return entry.unit_of_measurement
+
+
+# ----------------------------------------------------------------------------
+def _is_excluded(entry: er.RegistryEntry) -> bool:
+    """Return True if the entry can never be offered as an option."""
+
+    # SolarCharger's own entities are never a valid input to itself.
+    return entry.disabled_by is not None or entry.platform == DOMAIN_SC
+
+
+# ----------------------------------------------------------------------------
 # ----------------------------------------------------------------------------
 def option_presence_sensor(self) -> list[str]:  # type: ignore[override]
     """Return a filtered list of entity IDs."""
@@ -170,7 +190,7 @@ def option_presence_sensor(self) -> list[str]:  # type: ignore[override]
     filtered_entities = []
 
     for entry in registry.entities.values():
-        if entry.disabled_by is not None:
+        if _is_excluded(entry):
             continue
 
         # Device trackers have no device class, so include them by domain alone.
@@ -210,7 +230,7 @@ def option_template_binary_sensor(self) -> list[str]:
     filtered_entities = []
 
     for entry in registry.entities.values():
-        if entry.disabled_by is not None:
+        if _is_excluded(entry):
             continue
 
         # 1. Ensure it is a binary sensor
@@ -233,7 +253,7 @@ def option_weather_provider(self) -> list[str]:
 
     filtered_entities = []
     for entry in registry.entities.values():
-        if entry.disabled_by is not None:
+        if _is_excluded(entry):
             continue
 
         # 1. Ensure it is a weather entity
@@ -251,20 +271,23 @@ def option_template_sensor(self) -> list[str]:
 
     registry = er.async_get(self.hass)
 
-    target_classes = {
-        None,  # Include sensors with no device class (custom template sensors)
-    }
     filtered_entities = []
 
     for entry in registry.entities.values():
-        if entry.disabled_by is not None:
+        if _is_excluded(entry):
             continue
 
         # 1. Ensure it is a sensor or number
         if entry.domain not in [SENSOR_DOMAIN, NUMBER_DOMAIN, INPUT_NUMBER_DOMAIN]:
             continue
 
-        if _get_device_class(self.hass, entry) in target_classes:
+        device_class = _get_device_class(self.hass, entry)
+        # No device class: custom template sensors.
+        # Power class only with a unit get_supply_net_power() can convert to W.
+        if device_class is None or (
+            device_class == SensorDeviceClass.POWER
+            and _get_unit(self.hass, entry) in PowerConverter.VALID_UNITS
+        ):
             filtered_entities.append(entry.entity_id)
 
     return [SELECT_NONE, *sorted(filtered_entities)]
