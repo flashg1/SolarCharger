@@ -31,11 +31,11 @@ const SCHEDULE_EXTRA_TRANSLATION_KEYS = [
   "schedule_charge",
   "sun_trigger",
   "plugin_trigger",
-  "device_presence_sensor",
-  "device_presence_trigger",
-  "exit_condition_sensor",
-  "exit_condition_trigger",
   "reduce_charge_limit_difference",
+  "device_presence_trigger",
+  "device_presence_sensor",
+  "exit_condition_trigger",
+  "exit_condition_sensor",
 ];
 
 // Select entities whose options are entity IDs -- shown as a searchable text

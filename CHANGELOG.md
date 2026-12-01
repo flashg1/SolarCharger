@@ -6,6 +6,7 @@
 ### Fix
 - For Tesla BLE MQTT docker, wait for cable-connect sensor update so that new charge session can be triggered.
 ### Improvement
+- Rearranged schedule card entity display order.
 - "Supply net power sensor" entity must have power unit defined in order to qualify for selection.
 - Improved SolarCharger card UI for entity selection filter and picker.
 - Added unit tests for select platform.
