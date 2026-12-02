@@ -1516,10 +1516,15 @@ class SolarCharge(ScOptionState):
 
     # ----------------------------------------------------------------------------
     async def async_retry_15_times_to_update_ha_until_charger_on(self) -> None:
-        """Wake up device and retry 15 times to update HA until charger is on."""
+        """Wake up device and retry 15 times to update HA until cable connected or charger on.
+
+        For Tesla BLE, cable connection state is part of charge section.
+        This is also used to detect cable disconect on car exiting garage.
+        Loop max times so that disconnected state can be updated.
+        """
 
         _LOGGER.warning(
-            "%s: Device presence detected: Waiting for charger connection",
+            "%s: Device presence detected: Updating HA for next 15 minutes.",
             self.caller,
         )
 
@@ -1527,8 +1532,8 @@ class SolarCharge(ScOptionState):
 
         config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
         loop = 0
-        charger_connected = False
         while loop < 15:
+            charger_connected = False
             await self.async_update_ha(self.chargeable)
 
             val_dict = ConfigValueDict(config_item, {})
@@ -1538,12 +1543,12 @@ class SolarCharge(ScOptionState):
                 # Wait until sensor registers cable is connected, because sensor is used to trigger charge session.
                 if is_connected:
                     charger_connected = True
-                    break
+                    # break
             elif self.charger.is_charger_switch_on():
                 # If plug-in sensor is not defined, then assume it is connected and check charger switch state.
                 # Note: For Tesla, the act of plugging in the charge cable can switch on the charger.
                 charger_connected = True
-                break
+                # break
 
             await asyncio.sleep(60)
             loop += 1

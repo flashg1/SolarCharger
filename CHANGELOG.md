@@ -5,12 +5,13 @@
 - Reminder: If upgrading from v0.12.0 or prior, please follow instructions [here](https://github.com/flashg1/SolarCharger/wiki/Installation#keep-current-config-and-history-when-updating-solarcharger) if you would like to keep current config and history, or just [delete then re-add the integration](https://github.com/flashg1/SolarCharger/wiki/Installation#how-to-delete-and-re-add-the-solarcharger-integration) to reconfigure from scratch if you have minimal configuration.
 ### Fix
 - For Tesla BLE MQTT docker, wait for cable-connect sensor update so that new charge session can be triggered.
+- For Tesla BLE MQTT docker, retry every minute for 15 times to update cable disconnect state when car exits garage.
 ### Improvement
 - Rearranged schedule card entity display order.
 - "Supply net power sensor" entity must have power unit defined in order to qualify for selection.
 - Improved SolarCharger card UI for entity selection filter and picker.
 - Added unit tests for select platform.
-- For NMap support, included device_tracker entities in "Device presence sensor" selection.
+- For NMap support, included device_tracker entities for "Device presence sensor" selection.
 - When getting context data, goal.new_charge_limit already has correct value from device or from schedule.
 
 ## v0.13.3 2026-10-13
