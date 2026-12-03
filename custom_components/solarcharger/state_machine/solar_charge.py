@@ -1515,12 +1515,18 @@ class SolarCharge(ScOptionState):
         return is_at_location and is_connected
 
     # ----------------------------------------------------------------------------
-    async def async_retry_15_times_to_update_ha_until_charger_on(self) -> None:
-        """Wake up device and retry 15 times to update HA until cable connected or charger on.
+    async def async_update_ha_15_times_on_presence_detection(self) -> None:
+        """Wake up device and update HA 15 times on presence detection.
 
-        For Tesla BLE, cable connection state is part of charge section.
-        This is also used to detect cable disconect on car exiting garage.
-        Loop max times so that disconnected state can be updated.
+        This will try to update HA to ensure charge cable connection state is correct.
+        The objective is for plugged-in state to trigger the charge session, or to
+        register the unplugged state on car exiting garage.
+
+        With Tesla BLE, this might not be always possible because car might have exited
+        garage before the charge cable connection state can be updated. In that case,
+        the next charge session cannot be triggered when the cable is connected again.
+
+        For Tesla BLE, cable connection state is included in "Update charge" button.
         """
 
         _LOGGER.warning(
@@ -1565,7 +1571,7 @@ class SolarCharge(ScOptionState):
         """Task created in semphore on device presence detection to wake up device and update HA."""
 
         try:
-            await self.async_retry_15_times_to_update_ha_until_charger_on()
+            await self.async_update_ha_15_times_on_presence_detection()
 
         except Exception:
             _LOGGER.exception(
