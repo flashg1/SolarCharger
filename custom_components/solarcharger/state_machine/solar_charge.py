@@ -1530,7 +1530,7 @@ class SolarCharge(ScOptionState):
         """
 
         _LOGGER.warning(
-            "%s: Device presence detected: Updating HA for next 15 minutes.",
+            "%s: Device presence update: Updating HA for next 15 minutes.",
             self.caller,
         )
 
@@ -1562,9 +1562,13 @@ class SolarCharge(ScOptionState):
                 or loop == (max_loop - 1)
                 or (loop > 0 and last_state != charger_connected)
             ):
+                presence = self.indirect_get_device_presence(
+                    self.device_presence_sensor_selector_entity_id
+                )
                 _LOGGER.warning(
-                    "%s: Device presence detected: charger_connected=%s, loop=%s",
+                    "%s: Device presence update: presence=%s, charger_connected=%s, loop=%s",
                     self.caller,
+                    presence,
                     charger_connected,
                     loop,
                 )

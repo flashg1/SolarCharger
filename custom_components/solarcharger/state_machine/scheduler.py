@@ -350,17 +350,9 @@ class ChargeScheduler(ScOptionState):
         goal.self_depower = self.get_self_depower_today()
         goal.end_on_condition = self.is_end_on_condition()
         if goal.end_on_condition:
-            entity_id = self.get_string(self.exit_condition_sensor_selector_entity_id)
-            if (
-                entity_id is not None
-                and (exit_condition := self.get_boolean(entity_id)) is not None
-            ):
-                goal.exit_condition = exit_condition
-            else:
-                _LOGGER.error(
-                    "%s: Exit condition sensor not set or not available",
-                    self.caller,
-                )
+            goal.exit_condition = self.indirect_get_boolean(
+                self.exit_condition_sensor_selector_entity_id
+            )
 
         #####################################
         # Good place to throws exception in the charging loop if device is not ready and will try again in the next loop.

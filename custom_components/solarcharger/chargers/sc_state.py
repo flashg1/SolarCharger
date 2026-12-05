@@ -10,6 +10,7 @@ from homeassistant.const import (
     ATTR_DEVICE_ID,
     SERVICE_TURN_OFF,
     SERVICE_TURN_ON,
+    STATE_HOME,
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -338,6 +339,63 @@ class ScState:
                 e,
             )
             return None
+
+    # ----------------------------------------------------------------------------
+    def indirect_get_device_presence(self, entity_id_ptr: str) -> bool | None:
+        """Get device presence indirectly via pointer entity."""
+        device_presence: bool | None = None
+
+        entity_id = self.get_string(entity_id_ptr)
+        if (
+            entity_id is not None
+            and (state_str := self.get_state_string(entity_id)) is not None
+        ):
+            device_presence = state_str in (STATE_ON, STATE_HOME)
+        else:
+            _LOGGER.error(
+                "%s: Presence sensor not set or not available: pointer='%s'",
+                self.caller,
+                entity_id_ptr,
+            )
+
+        return device_presence
+
+    # ----------------------------------------------------------------------------
+    def indirect_get_boolean(self, entity_id_ptr: str) -> bool | None:
+        """Get boolean value indirectly via pointer entity."""
+        boolean: bool | None = None
+
+        entity_id = self.get_string(entity_id_ptr)
+        if (
+            entity_id is not None
+            and (boolean := self.get_boolean(entity_id)) is not None
+        ):
+            pass
+        else:
+            _LOGGER.error(
+                "%s: Boolean entity not set or not available: pointer='%s'",
+                self.caller,
+                entity_id_ptr,
+            )
+
+        return boolean
+
+    # ----------------------------------------------------------------------------
+    def indirect_get_number(self, entity_id_ptr: str) -> float | None:
+        """Get number value indirectly via pointer entity."""
+        number: float | None = None
+
+        entity_id = self.get_string(entity_id_ptr)
+        if entity_id is not None and (number := self.get_number(entity_id)) is not None:
+            pass
+        else:
+            _LOGGER.error(
+                "%s: Number entity not set or not available: pointer='%s'",
+                self.caller,
+                entity_id_ptr,
+            )
+
+        return number
 
     # ----------------------------------------------------------------------------
     async def async_ha_call(
