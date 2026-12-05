@@ -1538,7 +1538,9 @@ class SolarCharge(ScOptionState):
 
         config_item = ENTITY_CHARGER_PLUGGED_IN_SENSOR
         loop = 0
-        while loop < 15:
+        last_state = False
+        max_loop = 15
+        while True:
             charger_connected = False
             await self.async_update_ha(self.chargeable)
 
@@ -1549,22 +1551,30 @@ class SolarCharge(ScOptionState):
                 # Wait until sensor registers cable is connected, because sensor is used to trigger charge session.
                 if is_connected:
                     charger_connected = True
-                    # break
+
             elif self.charger.is_charger_switch_on():
                 # If plug-in sensor is not defined, then assume it is connected and check charger switch state.
                 # Note: For Tesla, the act of plugging in the charge cable can switch on the charger.
                 charger_connected = True
-                # break
+
+            if (
+                loop == 0
+                or loop == (max_loop - 1)
+                or (loop > 0 and last_state != charger_connected)
+            ):
+                _LOGGER.warning(
+                    "%s: Device presence detected: charger_connected=%s, loop=%s",
+                    self.caller,
+                    charger_connected,
+                    loop,
+                )
+            last_state = charger_connected
+
+            loop += 1
+            if loop >= max_loop:
+                break
 
             await asyncio.sleep(60)
-            loop += 1
-
-        _LOGGER.warning(
-            "%s: Device presence detected: charger_connected=%s, loop=%s",
-            self.caller,
-            charger_connected,
-            loop,
-        )
 
     # ----------------------------------------------------------------------------
     async def async_semaphore_wakeup_and_update_ha(self) -> None:
