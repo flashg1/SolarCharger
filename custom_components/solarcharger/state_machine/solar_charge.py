@@ -1520,13 +1520,23 @@ class SolarCharge(ScOptionState):
 
         This will try to update HA to ensure charge cable connection state is correct.
         The objective is for plugged-in state to trigger the charge session, or to
-        register the unplugged state on car exiting garage.
+        register the unplugged state on car leaving garage.  Please note that a charge
+        session is triggered when cable changes from unplugged to plugged-in state.
 
-        With Tesla BLE, this might not be always possible because car might have exited
-        garage before the charge cable connection state can be updated. In that case,
-        the next charge session cannot be triggered when the cable is connected again.
+        With Tesla BLE, the car might have left too quickly before BLE can register
+        the charge cable unplugged state. In that case, the next charge session
+        cannot be triggered when the cable is connected again. So on re-entering
+        garage, give some time for presence detection and cable unplugged state to
+        register before plugging in the cable again.
 
-        For Tesla BLE, cable connection state is included in "Update charge" button.
+        The situation can be improved by,
+        - Before leaving garage, unplug cable first before doing anything else in order
+        to give time for cable unplugged state to register.
+        - On entering garage, do everything else before plugging in the cable as the
+        last step just in case the cable unplugged state was not registered previously.
+        - Increase the presence detection frequency.
+
+        For Tesla BLE, cable connection state is updated by the "Update charge" button.
         """
 
         _LOGGER.warning(

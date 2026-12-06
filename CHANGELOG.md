@@ -7,7 +7,7 @@
 - For Tesla BLE MQTT docker, wait for cable-connect sensor update so that new charge session can be triggered.
 ### New feature
 - In addition to ping, NMap device tracker entity can also be applied to "Device presence sensor" to ensure correct cable connection state.
-- For Tesla BLE MQTT docker and others, update HA 15 times to ensure correct cable connection state when car enters or exits garage.
+- For Tesla BLE MQTT docker and others, [update HA 15 times](https://github.com/flashg1/SolarCharger/wiki/FAQ#update-ha-15-times-on-presence-detection) to ensure correct cable connection state when car enters or leaves garage.
 ### Improvement
 - Rearranged schedule card entity display order.
 - "Supply net power sensor" entity must have power unit defined in order to qualify for selection.
